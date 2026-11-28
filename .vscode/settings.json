@@ -1,0 +1,8 @@
+{
+    "java.project.referencedLibraries": [
+        "lib/**/*.jar",
+        "c:\\Users\\Amit\\Downloads\\apache-tomcat-10.1.56-windows-x64\\apache-tomcat-10.1.56\\lib\\servlet-api.jar"
+    ],
+    "java.project.outputPath": "src/main/webapp/WEB-INF/classes",
+    "java.project.web.webroot": "src/main/webapp"
+}

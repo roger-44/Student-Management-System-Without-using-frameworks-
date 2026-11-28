@@ -1,0 +1,7 @@
+target/
+dist/
+*.class
+src/main/webapp/WEB-INF/classes/
+.env
+.DS_Store
+Thumbs.db

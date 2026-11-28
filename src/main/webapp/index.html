@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Management System</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+
+    <header class="site-header">
+        <div class="header-inner">
+            <div class="header-brand">
+                <span class="header-icon">🎓</span>
+                <div>
+                    <h1>Student Management System</h1>
+                    <p class="header-subtitle">Add, view, and manage student records</p>
+                </div>
+            </div>
+            <div class="header-user" id="headerUser" style="display:none;">
+                <div class="user-info">
+                    <span class="user-name" id="headerUserName"></span>
+                    <span class="user-email" id="headerUserEmail"></span>
+                </div>
+                <button class="btn btn-logout" id="logoutBtn" onclick="logout()">Sign Out</button>
+            </div>
+        </div>
+    </header>
+
+    <section class="auth-wrapper" id="authSection">
+        <div class="card auth-card">
+            <div class="auth-tabs">
+                <button class="auth-tab active" id="loginTab" onclick="switchAuthMode('login')">Sign In</button>
+                <button class="auth-tab" id="registerTab" onclick="switchAuthMode('register')">Create Account</button>
+            </div>
+
+            <div class="form-group" id="authNameGroup" style="display:none;">
+                <label for="authName">Full Name</label>
+                <input
+                    type="text"
+                    id="authName"
+                    placeholder="e.g. Riya Sharma"
+                    maxlength="100"
+                    autocomplete="name"
+                />
+            </div>
+
+            <div class="form-group">
+                <label for="authEmail">Email Address</label>
+                <input
+                    type="email"
+                    id="authEmail"
+                    placeholder="e.g. riya@example.com"
+                    autocomplete="email"
+                />
+            </div>
+
+            <div class="form-group">
+                <label for="authPassword">Password <span class="label-hint">(min 6 characters)</span></label>
+                <input
+                    type="password"
+                    id="authPassword"
+                    placeholder="Enter your password"
+                    autocomplete="current-password"
+                />
+            </div>
+
+            <button class="btn btn-primary" id="authSubmitBtn" onclick="submitAuth()">Sign In</button>
+
+            <div class="form-message" id="authMessage"></div>
+
+            <div id="googleAuthContainer" style="display:none;">
+                <div class="auth-divider"><span>or</span></div>
+                <div class="google-btn-wrap" id="googleSignInBtn"></div>
+            </div>
+        </div>
+    </section>
+
+    <main class="main-content" id="appSection" style="display:none;">
+
+        <section class="card form-card">
+
+            <div class="card-header">
+                <span class="card-icon">➕</span>
+                <h2>Add New Student</h2>
+            </div>
+
+            <div class="form-group">
+                <label for="studentName">Student Name</label>
+                <input
+                    type="text"
+                    id="studentName"
+                    placeholder="e.g. Riya Sharma"
+                    maxlength="100"
+                    autocomplete="off"
+                />
+            </div>
+
+            <div class="form-group">
+                <label for="studentMarks">Marks Obtained <span class="label-hint">(out of 100)</span></label>
+                <input
+                    type="number"
+                    id="studentMarks"
+                    placeholder="e.g. 78"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                />
+            </div>
+
+            <div class="grade-preview" id="gradePreview">
+                <span class="preview-label">Grade preview:</span>
+                <span class="preview-badge" id="previewBadge">—</span>
+            </div>
+
+            <button class="btn btn-primary" id="addBtn" onclick="addStudent()">
+                Add Student
+            </button>
+
+            <div class="form-message" id="formMessage"></div>
+
+        </section>
+
+        <section class="card table-card">
+
+            <div class="card-header">
+                <span class="card-icon">📋</span>
+                <h2>Student Records</h2>
+                <span class="record-count" id="recordCount">0 students</span>
+            </div>
+
+            <div class="table-wrapper">
+                <table id="studentTable">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Student Name</th>
+                            <th>Marks</th>
+                            <th>Percentage</th>
+                            <th>Grade</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="studentTableBody"></tbody>
+                </table>
+
+                <div class="empty-state" id="emptyState">
+                    <span class="empty-icon">📭</span>
+                    <p>No student records yet.<br>Add one using the form.</p>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <script src="js/config.js"></script>
+    <script src="js/app.js"></script>
+
+</body>
+</html>
