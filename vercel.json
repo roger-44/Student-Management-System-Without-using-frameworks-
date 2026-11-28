@@ -1,5 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "mkdir -p dist && cp src/main/webapp/index.html dist/ && cp -r src/main/webapp/css src/main/webapp/js dist/ && printf 'window.APP_CONFIG = { API_BASE_URL: \"%s\", GOOGLE_CLIENT_ID: \"%s\" };\\n' \"${API_BASE_URL:-}\" \"${GOOGLE_CLIENT_ID:-}\" > dist/js/config.js",
+  "buildCommand": "mkdir -p dist && cp src/main/webapp/index.html dist/ && cp -r src/main/webapp/css src/main/webapp/js dist/ && if [ -n \"$API_BASE_URL\" ]; then printf 'window.APP_CONFIG = { API_BASE_URL: \"%s\" };\\n' \"$API_BASE_URL\" > dist/js/config.js; fi",
   "outputDirectory": "dist"
 }

@@ -1,18 +1,15 @@
-const API_BASE = resolveApiBase();
-const STUDENTS_URL = API_BASE + "/students";
-const AUTH_URL = API_BASE + "/auth";
+const BASE_API_URL = resolveBaseApiUrl();
+const STUDENTS_URL = BASE_API_URL + "/students";
+const AUTH_URL = BASE_API_URL + "/auth";
 
-const TOKEN_STORAGE_KEY = "sms_auth_token";
+const TOKEN_STORAGE_KEY = "sms_jwt_token";
 const USER_STORAGE_KEY = "sms_auth_user";
 
-let authMode = "login";
-let authToken = localStorage.getItem(TOKEN_STORAGE_KEY) || "";
-let currentUser = readStoredUser();
 let cachedStudents = [];
-let messageTimers = {};
-let googleButtonInitialized = false;
+let authMode = "login";
+const messageTimers = {};
 
-function resolveApiBase() {
+function resolveBaseApiUrl() {
     const configured = (window.APP_CONFIG && window.APP_CONFIG.API_BASE_URL ? window.APP_CONFIG.API_BASE_URL : "")
         .trim()
         .replace(/\/+$/, "");
@@ -23,15 +20,6 @@ function resolveApiBase() {
         return "/StudentManagementSystem";
     }
     return "";
-}
-
-function readStoredUser() {
-    try {
-        const raw = localStorage.getItem(USER_STORAGE_KEY);
-        return raw ? JSON.parse(raw) : null;
-    } catch {
-        return null;
-    }
 }
 
 function $(id) {
@@ -47,19 +35,28 @@ function escapeHtml(value) {
         .replace(/'/g, "&#39;");
 }
 
-function calculateGrade(percentage) {
-    if (percentage >= 90) return "A+";
-    if (percentage >= 80) return "A";
-    if (percentage >= 70) return "B";
-    if (percentage >= 60) return "C";
-    if (percentage >= 50) return "D";
-    return "F";
+function getToken() {
+    return localStorage.getItem(TOKEN_STORAGE_KEY) || "";
 }
 
-function gradeBadgeHTML(grade) {
-    const safeGrade = escapeHtml(grade);
-    const cssClass = grade === "A+" ? "grade-Aplus" : "grade-" + safeGrade;
-    return `<span class="grade-badge ${cssClass}">${safeGrade}</span>`;
+function setSession(token, user) {
+    localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+}
+
+function clearSession() {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(USER_STORAGE_KEY);
+    cachedStudents = [];
+}
+
+function getStoredUser() {
+    try {
+        const raw = localStorage.getItem(USER_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+        return null;
+    }
 }
 
 function showBoxMessage(elementId, text, type) {
@@ -82,194 +79,112 @@ function showAuthMessage(text, type) {
     showBoxMessage("authMessage", text, type);
 }
 
-function saveSession(token, user) {
-    authToken = token;
-    currentUser = user;
-    localStorage.setItem(TOKEN_STORAGE_KEY, token);
-    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
-}
-
-function clearSession() {
-    authToken = "";
-    currentUser = null;
-    cachedStudents = [];
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
-    localStorage.removeItem(USER_STORAGE_KEY);
-}
-
-function updateUIForSession() {
-    const isLoggedIn = Boolean(authToken && currentUser);
-    $("authSection").style.display = isLoggedIn ? "none" : "block";
-    $("appSection").style.display = isLoggedIn ? "grid" : "none";
-    $("headerUser").style.display = isLoggedIn ? "flex" : "none";
-
-    if (isLoggedIn) {
-        $("headerUserName").textContent = currentUser.name || "";
-        $("headerUserEmail").textContent = currentUser.email || "";
-        loadStudents();
-    } else {
-        $("studentTableBody").innerHTML = "";
-        $("recordCount").textContent = "0 students";
-        clearForm();
-    }
-}
-
 function switchAuthMode(mode) {
     authMode = mode;
     const isRegister = mode === "register";
-    $("loginTab").classList.toggle("active", !isRegister);
-    $("registerTab").classList.toggle("active", isRegister);
-    $("authNameGroup").style.display = isRegister ? "block" : "none";
+    $("loginTabBtn").classList.toggle("active", !isRegister);
+    $("registerTabBtn").classList.toggle("active", isRegister);
     $("authSubmitBtn").textContent = isRegister ? "Create Account" : "Sign In";
+    $("passwordHint").style.display = isRegister ? "inline" : "none";
     $("authPassword").setAttribute("autocomplete", isRegister ? "new-password" : "current-password");
     $("authMessage").style.display = "none";
 }
 
-async function submitAuth() {
-    const name = $("authName").value.trim();
-    const email = $("authEmail").value.trim();
-    const password = $("authPassword").value;
-
-    if (authMode === "register" && !name) {
-        showAuthMessage("Please enter your full name.", "error");
-        $("authName").focus();
-        return;
-    }
-    if (!email) {
-        showAuthMessage("Please enter your email address.", "error");
-        $("authEmail").focus();
-        return;
-    }
-    if (!password || password.length < 6) {
-        showAuthMessage("Password must be at least 6 characters.", "error");
-        $("authPassword").focus();
-        return;
-    }
-
-    const submitBtn = $("authSubmitBtn");
-    submitBtn.disabled = true;
-    submitBtn.textContent = authMode === "register" ? "Creating account…" : "Signing in…";
-
-    const endpoint = authMode === "register" ? AUTH_URL + "/register" : AUTH_URL + "/login";
-    const body = authMode === "register"
-        ? { name, email, password }
-        : { email, password };
-
-    try {
-        const response = await fetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body)
-        });
-        const result = await response.json();
-
-        if (!response.ok) {
-            showAuthMessage(result.error || "Authentication failed.", "error");
-            return;
-        }
-
-        saveSession(result.token, result.user);
-        $("authPassword").value = "";
-        updateUIForSession();
-    } catch (error) {
-        console.error("Auth error:", error);
-        showAuthMessage("Could not reach the backend server.", "error");
-    } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = authMode === "register" ? "Create Account" : "Sign In";
+function showAuthView(messageText) {
+    $("authSection").style.display = "block";
+    $("dashboardSection").style.display = "none";
+    $("headerUser").style.display = "none";
+    $("studentTableBody").innerHTML = "";
+    if (messageText) {
+        showAuthMessage(messageText, "error");
     }
 }
 
-async function handleGoogleCredentialResponse(googleResponse) {
-    if (!googleResponse || !googleResponse.credential) {
-        showAuthMessage("Google sign-in did not return a credential.", "error");
-        return;
-    }
-
-    try {
-        const response = await fetch(AUTH_URL + "/google", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ credential: googleResponse.credential })
-        });
-        const result = await response.json();
-
-        if (!response.ok) {
-            showAuthMessage(result.error || "Google sign-in failed.", "error");
-            return;
-        }
-
-        saveSession(result.token, result.user);
-        updateUIForSession();
-    } catch (error) {
-        console.error("Google auth error:", error);
-        showAuthMessage("Could not reach the backend server for Google sign-in.", "error");
-    }
+function showDashboardView(user) {
+    $("authSection").style.display = "none";
+    $("dashboardSection").style.display = "grid";
+    $("headerUser").style.display = "flex";
+    $("userBadge").textContent = "👤 " + (user && user.username ? user.username : "Signed in");
 }
 
-async function initGoogleSignIn() {
-    let clientId = (window.APP_CONFIG && window.APP_CONFIG.GOOGLE_CLIENT_ID ? window.APP_CONFIG.GOOGLE_CLIENT_ID : "").trim();
-    if (!clientId) {
-        try {
-            const response = await fetch(AUTH_URL + "/config");
-            if (response.ok) {
-                const cfg = await response.json();
-                clientId = (cfg.googleClientId || "").trim();
-            }
-        } catch (error) {
-            console.error("Could not load auth config:", error);
-        }
-    }
-
-    if (!clientId) {
-        return;
-    }
-
-    $("googleAuthContainer").style.display = "block";
-    renderGoogleButtonWhenReady(clientId, 0);
-}
-
-function renderGoogleButtonWhenReady(clientId, attempt) {
-    if (googleButtonInitialized) return;
-    if (window.google && window.google.accounts && window.google.accounts.id) {
-        window.google.accounts.id.initialize({
-            client_id: clientId,
-            callback: handleGoogleCredentialResponse
-        });
-        window.google.accounts.id.renderButton($("googleSignInBtn"), {
-            theme: "outline",
-            size: "large",
-            width: 320,
-            text: "continue_with"
-        });
-        googleButtonInitialized = true;
-        return;
-    }
-    if (attempt < 25) {
-        setTimeout(() => renderGoogleButtonWhenReady(clientId, attempt + 1), 250);
-    }
-}
-
-function logout() {
+function logout(expiredMessage) {
     clearSession();
-    if (window.google && window.google.accounts && window.google.accounts.id) {
-        window.google.accounts.id.disableAutoSelect();
-    }
-    updateUIForSession();
+    $("authPassword").value = "";
+    showAuthView(expiredMessage || "");
 }
 
 async function authFetch(url, options = {}) {
-    const headers = Object.assign({}, options.headers || {}, {
-        "Authorization": "Bearer " + authToken
-    });
+    const token = getToken();
+    const headers = Object.assign({}, options.headers || {});
+    if (token) {
+        headers["Authorization"] = "Bearer " + token;
+    }
     const response = await fetch(url, Object.assign({}, options, { headers }));
     if (response.status === 401) {
-        clearSession();
-        updateUIForSession();
-        showAuthMessage("Your session expired. Please sign in again.", "error");
-        throw new Error("Unauthorized");
+        logout("Your session has expired. Please sign in again.");
+        throw new Error("UNAUTHORIZED");
     }
     return response;
+}
+
+async function submitAuth() {
+    const username = $("authUsername").value.trim();
+    const password = $("authPassword").value;
+
+    if (!username || !password) {
+        showAuthMessage("Please enter both username and password.", "error");
+        return;
+    }
+    if (authMode === "register" && password.length < 6) {
+        showAuthMessage("Password must be at least 6 characters.", "error");
+        return;
+    }
+
+    const btn = $("authSubmitBtn");
+    const defaultLabel = authMode === "register" ? "Create Account" : "Sign In";
+    btn.disabled = true;
+    btn.textContent = authMode === "register" ? "Creating account…" : "Signing in…";
+
+    try {
+        const endpoint = authMode === "register" ? "/register" : "/login";
+        const response = await fetch(AUTH_URL + endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, password })
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+            showAuthMessage(data.error || "Authentication failed.", "error");
+            return;
+        }
+
+        setSession(data.token, data.user);
+        $("authPassword").value = "";
+        showDashboardView(data.user);
+        await loadStudents();
+    } catch (error) {
+        showAuthMessage("Could not reach the backend server.", "error");
+        console.error("Auth error:", error);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = defaultLabel;
+    }
+}
+
+function calculateGrade(percentage) {
+    if (percentage >= 90) return "A+";
+    if (percentage >= 80) return "A";
+    if (percentage >= 70) return "B";
+    if (percentage >= 60) return "C";
+    if (percentage >= 50) return "D";
+    return "F";
+}
+
+function gradeBadgeHTML(grade) {
+    const safeGrade = escapeHtml(grade);
+    const cssClass = grade === "A+" ? "grade-Aplus" : "grade-" + safeGrade;
+    return `<span class="grade-badge ${cssClass}">${safeGrade}</span>`;
 }
 
 function clearForm() {
@@ -334,7 +249,7 @@ async function loadStudents() {
         cachedStudents = Array.isArray(data) ? data : [];
         renderTable(cachedStudents);
     } catch (error) {
-        if (error.message === "Unauthorized") return;
+        if (error.message === "UNAUTHORIZED") return;
         console.error("Failed to load students:", error);
         tbody.innerHTML = "";
         setTableState(
@@ -407,7 +322,7 @@ async function addStudent() {
             showMessage("❌ Error: " + (result.error || "Something went wrong."), "error");
         }
     } catch (error) {
-        if (error.message === "Unauthorized") return;
+        if (error.message === "UNAUTHORIZED") return;
         showMessage("❌ Could not reach the backend server.", "error");
         console.error("Add student error:", error);
     } finally {
@@ -434,7 +349,7 @@ async function deleteStudent(id) {
             showMessage("❌ Error: " + (result.error || "Could not delete."), "error");
         }
     } catch (error) {
-        if (error.message === "Unauthorized") return;
+        if (error.message === "UNAUTHORIZED") return;
         showMessage("❌ Could not reach the backend server.", "error");
         console.error("Delete error:", error);
     }
@@ -496,7 +411,7 @@ async function saveEdit(id) {
             }
         }
     } catch (error) {
-        if (error.message === "Unauthorized") return;
+        if (error.message === "UNAUTHORIZED") return;
         showMessage("❌ Could not reach the backend server.", "error");
         console.error("Update error:", error);
         if (saveBtn) {
@@ -510,11 +425,7 @@ function cancelEdit() {
     renderTable(cachedStudents);
 }
 
-$("authName").addEventListener("keydown", function (e) {
-    if (e.key === "Enter") $("authEmail").focus();
-});
-
-$("authEmail").addEventListener("keydown", function (e) {
+$("authUsername").addEventListener("keydown", function (e) {
     if (e.key === "Enter") $("authPassword").focus();
 });
 
@@ -530,22 +441,11 @@ $("studentMarks").addEventListener("keydown", function (e) {
     if (e.key === "Enter") addStudent();
 });
 
-async function bootstrap() {
-    initGoogleSignIn();
-    if (authToken) {
-        try {
-            const response = await authFetch(AUTH_URL + "/me");
-            if (response.ok) {
-                const data = await response.json();
-                if (data.user) {
-                    saveSession(authToken, data.user);
-                }
-            }
-        } catch (error) {
-            if (error.message === "Unauthorized") return;
-        }
+(function init() {
+    if (getToken()) {
+        showDashboardView(getStoredUser());
+        loadStudents();
+    } else {
+        showAuthView();
     }
-    updateUIForSession();
-}
-
-bootstrap();
+})();

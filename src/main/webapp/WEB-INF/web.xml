@@ -21,9 +21,5 @@
         <filter-name>AuthFilter</filter-name>
         <url-pattern>/students</url-pattern>
     </filter-mapping>
-    <filter-mapping>
-        <filter-name>AuthFilter</filter-name>
-        <url-pattern>/auth/me</url-pattern>
-    </filter-mapping>
 
 </web-app>

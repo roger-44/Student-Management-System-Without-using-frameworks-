@@ -1,22 +1,21 @@
 # Student Management System
 
-Full-stack CRUD web application built with vanilla Java (Jakarta Servlets on Tomcat 10.1), vanilla HTML/CSS/JavaScript, MySQL / TiDB Cloud, JWT authentication, and Google OAuth 2.0 (Sign In with Google) — with zero frameworks.
+Full-stack CRUD web application built with vanilla HTML/CSS/JavaScript, Jakarta Servlets (Tomcat 10.1), JDBC, and MySQL / TiDB Cloud, secured with stateless HS256 JWT authentication and PBKDF2 password hashing (zero external frameworks).
 
 ## Project Structure
 
 - `src/main/java/com/student/`
   - `model/Student.java`, `model/User.java` — data models and grade calculation (`A+` to `F`)
   - `util/DBConnection.java` — environment-driven JDBC configuration (local MySQL & TiDB Cloud SSL)
-  - `util/JwtUtil.java` — HS256 JWT creation and verification
-  - `util/PasswordUtil.java` — PBKDF2WithHmacSHA256 password hashing
-  - `util/GoogleAuthVerifier.java` — Google ID token RS256 verification via Google JWKS
-  - `util/JsonUtil.java`, `util/HttpUtil.java` — pure-Java JSON parsing/serialization and HTTP helpers
-  - `dao/UserDAO.java`, `dao/StudentDAO.java` — parameterized SQL queries + automatic schema setup
-  - `filter/CorsFilter.java`, `filter/AuthFilter.java` — CORS headers + JWT route protection
-  - `servlet/AuthServlet.java` — `/auth/register`, `/auth/login`, `/auth/google`, `/auth/me`, `/auth/config`
-  - `servlet/StudentServlet.java` — `/students` REST JSON API scoped to the authenticated user
+  - `util/PasswordUtil.java` — salted `PBKDF2WithHmacSHA256` password hashing
+  - `util/JwtUtil.java` — HS256 JWT generation & verification via Java standard crypto
+  - `util/JsonUtil.java` — shared JSON parsing, escaping, and HTTP response helpers
+  - `dao/StudentDAO.java`, `dao/UserDAO.java` — parameterized JDBC CRUD + automatic table creation
+  - `servlet/AuthServlet.java` — `/auth/register`, `/auth/login`, and `/auth/me`
+  - `servlet/StudentServlet.java` — `/students` REST JSON API (`GET`, `POST`, `PUT`, `DELETE`)
   - `servlet/HealthServlet.java` — `/health` readiness endpoint
-  - `listener/AppStartupListener.java` — initializes `users` and `students` tables on startup
+  - `filter/CorsFilter.java`, `filter/AuthFilter.java` — CORS headers (`ALLOWED_ORIGIN`) and Bearer JWT protection
+  - `listener/AppStartupListener.java` — creates `students` and `users` tables on startup if missing
 - `src/main/webapp/` — static frontend (`index.html`, `css/style.css`, `js/config.js`, `js/app.js`)
 - `sql/schema.sql` — MySQL / TiDB schema
 - `pom.xml`, `Dockerfile`, `render.yaml` — backend build & Render deployment
@@ -24,41 +23,41 @@ Full-stack CRUD web application built with vanilla Java (Jakarta Servlets on Tom
 
 ---
 
-## 1. Set Up TiDB Cloud (Serverless)
+## 1. Set Up TiDB Cloud (Starter / Serverless)
 
-1. Create a free **TiDB Cloud Starter** cluster.
-2. In the **SQL Editor**, run `sql/schema.sql` (`CREATE DATABASE IF NOT EXISTS student_db`, `users`, and `students`).
-3. Ensure **Networking** allows `0.0.0.0/0` so Render can connect, and save `DB_HOST`, `DB_PORT` (`4000`), `DB_USER`, and `DB_PASSWORD`.
-
----
-
-## 2. Set Up Google OAuth 2.0 Client ID
-
-1. Open [Google Cloud Console -> APIs & Services -> Credentials](https://console.cloud.google.com/apis/credentials).
-2. Configure the **OAuth consent screen** (External, add your app name and email).
-3. Create an **OAuth 2.0 Client ID** of type **Web application**.
-4. Under **Authorized JavaScript origins**, add:
-   - Your Vercel URL: `https://<your-app>.vercel.app`
-   - Optional for local testing: `http://localhost:8080`
-5. Copy the generated **Client ID** (`...apps.googleusercontent.com`) into `GOOGLE_CLIENT_ID` on Render (and optionally Vercel).
+1. Create a free **TiDB Cloud Starter** instance in [TiDB Cloud](https://tidbcloud.com/).
+2. Run `sql/schema.sql` in the TiDB **SQL Editor** to create `student_db`, `students`, and `users` (the backend also auto-creates missing tables on startup once `student_db` exists).
+3. Copy your connection parameters from **Connect -> Java(MySQL Connector)**:
+   - `DB_HOST`: e.g. `gateway01.ap-southeast-1.prod.aws.tidbcloud.com`
+   - `DB_PORT`: `4000`
+   - `DB_NAME`: `student_db`
+   - `DB_USER`: e.g. `<prefix>.root`
+   - `DB_PASSWORD`: generated password
+   - `DB_SSL_MODE`: `VERIFY_IDENTITY`
 
 ---
 
-## 3. Deploy Backend on Render
+## 2. Deploy Backend on Render
 
-1. Connect your GitHub repository in Render as a **Docker** Web Service (`Health Check Path: /health`).
-2. Set **Environment Variables**:
-   - `DB_HOST`, `DB_PORT=4000`, `DB_NAME=student_db`, `DB_USER`, `DB_PASSWORD`, `DB_SSL_MODE=VERIFY_IDENTITY`
-   - `JWT_SECRET` — strong random secret string (so JWT sessions persist across restarts)
-   - `GOOGLE_CLIENT_ID` — your Google Web Client ID
-   - `ALLOWED_ORIGIN` — your Vercel URL (`https://<your-app>.vercel.app`, or `*` while testing)
-3. Verify `https://<your-render-service>.onrender.com/health` returns `{"status":"ok","database":"connected"}`.
+1. Push this repository to GitHub.
+2. In Render, create a **New Web Service** (or **Blueprint** using `render.yaml`) with **Docker** runtime and **Health Check Path** `/health`.
+3. Set the environment variables in Render:
+   - `DB_HOST`
+   - `DB_PORT` = `4000`
+   - `DB_NAME` = `student_db`
+   - `DB_USER`
+   - `DB_PASSWORD`
+   - `DB_SSL_MODE` = `VERIFY_IDENTITY`
+   - `JWT_SECRET` = a long random secret string (e.g. 32+ random characters)
+   - `ALLOWED_ORIGIN` = your Vercel URL (e.g. `https://your-app.vercel.app`, or `*` while testing)
+4. Verify deployment at `https://<your-render-service>.onrender.com/health`.
 
 ---
 
-## 4. Deploy Frontend on Vercel
+## 3. Deploy Frontend on Vercel
 
-1. Import the GitHub repository into Vercel (`vercel.json` builds `dist/` with only `index.html`, `css/`, and `js/`).
-2. Add **Environment Variable**:
+1. Import the same GitHub repository into Vercel (`vercel.json` automatically outputs only `index.html`, `css/`, and `js/` into `dist/`).
+2. In Vercel **Project Settings -> Environment Variables**, add:
    - `API_BASE_URL` = `https://<your-render-service>.onrender.com` (no trailing slash)
-3. Deploy, then update `ALLOWED_ORIGIN` in Render and **Authorized JavaScript origins** in Google Cloud Console with your Vercel URL.
+3. Deploy (or redeploy after setting `API_BASE_URL`).
+4. Update `ALLOWED_ORIGIN` on Render to your exact Vercel URL.

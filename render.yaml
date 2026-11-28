@@ -17,9 +17,7 @@ services:
         sync: false
       - key: DB_SSL_MODE
         value: VERIFY_IDENTITY
-      - key: ALLOWED_ORIGIN
-        sync: false
       - key: JWT_SECRET
         generateValue: true
-      - key: GOOGLE_CLIENT_ID
+      - key: ALLOWED_ORIGIN
         sync: false

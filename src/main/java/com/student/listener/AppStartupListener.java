@@ -14,8 +14,8 @@ public class AppStartupListener implements ServletContextListener {
     @Override
     public void contextInitialized(ServletContextEvent sce) {
         try {
-            UserDAO.ensureTableExists();
             StudentDAO.ensureTableExists();
+            UserDAO.ensureTableExists();
             sce.getServletContext().log("Database schema verified successfully.");
         } catch (SQLException e) {
             sce.getServletContext().log("Deferred database schema initialization: " + e.getMessage());

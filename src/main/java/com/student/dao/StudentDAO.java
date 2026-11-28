@@ -4,7 +4,6 @@ import com.student.model.Student;
 import com.student.util.DBConnection;
 
 import java.sql.Connection;
-import java.sql.DatabaseMetaData;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -19,7 +18,6 @@ public class StudentDAO {
     private static final String CREATE_TABLE_SQL =
             "CREATE TABLE IF NOT EXISTS students ("
             + "id INT AUTO_INCREMENT PRIMARY KEY, "
-            + "user_id INT NULL, "
             + "name VARCHAR(100) NOT NULL, "
             + "marks DOUBLE NOT NULL, "
             + "percentage DOUBLE NOT NULL, "
@@ -38,33 +36,22 @@ public class StudentDAO {
             try (Connection conn = DBConnection.getConnection();
                  Statement stmt = conn.createStatement()) {
                 stmt.execute(CREATE_TABLE_SQL);
-                if (!hasUserIdColumn(conn)) {
-                    stmt.execute("ALTER TABLE students ADD COLUMN user_id INT NULL AFTER id");
-                }
                 tableInitialized = true;
             }
         }
     }
 
-    private static boolean hasUserIdColumn(Connection conn) throws SQLException {
-        DatabaseMetaData meta = conn.getMetaData();
-        try (ResultSet cols = meta.getColumns(conn.getCatalog(), null, "students", "user_id")) {
-            return cols.next();
-        }
-    }
-
-    public Student addStudent(Student student, int userId) throws SQLException {
+    public Student addStudent(Student student) throws SQLException {
         ensureTableExists();
-        String sql = "INSERT INTO students (user_id, name, marks, percentage, grade) VALUES (?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO students (name, marks, percentage, grade) VALUES (?, ?, ?, ?)";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
-            stmt.setInt(1, userId);
-            stmt.setString(2, student.getName());
-            stmt.setDouble(3, student.getMarks());
-            stmt.setDouble(4, student.getPercentage());
-            stmt.setString(5, student.getGrade());
+            stmt.setString(1, student.getName());
+            stmt.setDouble(2, student.getMarks());
+            stmt.setDouble(3, student.getPercentage());
+            stmt.setString(4, student.getGrade());
             stmt.executeUpdate();
 
             try (ResultSet keys = stmt.getGeneratedKeys()) {
@@ -76,32 +63,30 @@ public class StudentDAO {
         return student;
     }
 
-    public List<Student> getAllStudents(int userId) throws SQLException {
+    public List<Student> getAllStudents() throws SQLException {
         ensureTableExists();
         List<Student> students = new ArrayList<>();
-        String sql = "SELECT id, name, marks, percentage, grade FROM students WHERE user_id = ? ORDER BY id ASC";
+        String sql = "SELECT id, name, marks, percentage, grade FROM students ORDER BY id ASC";
 
         try (Connection conn = DBConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setInt(1, userId);
-            try (ResultSet rs = stmt.executeQuery()) {
-                while (rs.next()) {
-                    students.add(mapRow(rs));
-                }
+             PreparedStatement stmt = conn.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+
+            while (rs.next()) {
+                students.add(mapRow(rs));
             }
         }
         return students;
     }
 
-    public Student getStudentById(int id, int userId) throws SQLException {
+    public Student getStudentById(int id) throws SQLException {
         ensureTableExists();
-        String sql = "SELECT id, name, marks, percentage, grade FROM students WHERE id = ? AND user_id = ?";
+        String sql = "SELECT id, name, marks, percentage, grade FROM students WHERE id = ?";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setInt(1, id);
-            stmt.setInt(2, userId);
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
                     return mapRow(rs);
@@ -111,9 +96,9 @@ public class StudentDAO {
         return null;
     }
 
-    public boolean updateStudent(Student student, int userId) throws SQLException {
+    public boolean updateStudent(Student student) throws SQLException {
         ensureTableExists();
-        String sql = "UPDATE students SET name = ?, marks = ?, percentage = ?, grade = ? WHERE id = ? AND user_id = ?";
+        String sql = "UPDATE students SET name = ?, marks = ?, percentage = ?, grade = ? WHERE id = ?";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -123,21 +108,19 @@ public class StudentDAO {
             stmt.setDouble(3, student.getPercentage());
             stmt.setString(4, student.getGrade());
             stmt.setInt(5, student.getId());
-            stmt.setInt(6, userId);
 
             return stmt.executeUpdate() > 0;
         }
     }
 
-    public boolean deleteStudent(int id, int userId) throws SQLException {
+    public boolean deleteStudent(int id) throws SQLException {
         ensureTableExists();
-        String sql = "DELETE FROM students WHERE id = ? AND user_id = ?";
+        String sql = "DELETE FROM students WHERE id = ?";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setInt(1, id);
-            stmt.setInt(2, userId);
             return stmt.executeUpdate() > 0;
         }
     }

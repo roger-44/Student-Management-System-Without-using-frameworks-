@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Student Management System</title>
     <link rel="stylesheet" href="css/style.css">
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 
@@ -18,12 +17,9 @@
                     <p class="header-subtitle">Add, view, and manage student records</p>
                 </div>
             </div>
-            <div class="header-user" id="headerUser" style="display:none;">
-                <div class="user-info">
-                    <span class="user-name" id="headerUserName"></span>
-                    <span class="user-email" id="headerUserEmail"></span>
-                </div>
-                <button class="btn btn-logout" id="logoutBtn" onclick="logout()">Sign Out</button>
+            <div class="header-user" id="headerUser" style="display: none;">
+                <span class="user-pill" id="userBadge"></span>
+                <button class="btn btn-logout" onclick="logout()">Logout</button>
             </div>
         </div>
     </header>
@@ -31,53 +27,45 @@
     <section class="auth-wrapper" id="authSection">
         <div class="card auth-card">
             <div class="auth-tabs">
-                <button class="auth-tab active" id="loginTab" onclick="switchAuthMode('login')">Sign In</button>
-                <button class="auth-tab" id="registerTab" onclick="switchAuthMode('register')">Create Account</button>
+                <button type="button" class="auth-tab active" id="loginTabBtn" onclick="switchAuthMode('login')">
+                    Sign In
+                </button>
+                <button type="button" class="auth-tab" id="registerTabBtn" onclick="switchAuthMode('register')">
+                    Create Account
+                </button>
             </div>
 
-            <div class="form-group" id="authNameGroup" style="display:none;">
-                <label for="authName">Full Name</label>
+            <div class="form-group">
+                <label for="authUsername">Username</label>
                 <input
                     type="text"
-                    id="authName"
-                    placeholder="e.g. Riya Sharma"
-                    maxlength="100"
-                    autocomplete="name"
+                    id="authUsername"
+                    placeholder="e.g. amit_admin"
+                    maxlength="50"
+                    autocomplete="username"
                 />
             </div>
 
             <div class="form-group">
-                <label for="authEmail">Email Address</label>
-                <input
-                    type="email"
-                    id="authEmail"
-                    placeholder="e.g. riya@example.com"
-                    autocomplete="email"
-                />
-            </div>
-
-            <div class="form-group">
-                <label for="authPassword">Password <span class="label-hint">(min 6 characters)</span></label>
+                <label for="authPassword">Password <span class="label-hint" id="passwordHint" style="display:none;">(min 6 chars)</span></label>
                 <input
                     type="password"
                     id="authPassword"
-                    placeholder="Enter your password"
+                    placeholder="Enter password"
+                    maxlength="100"
                     autocomplete="current-password"
                 />
             </div>
 
-            <button class="btn btn-primary" id="authSubmitBtn" onclick="submitAuth()">Sign In</button>
+            <button class="btn btn-primary" id="authSubmitBtn" onclick="submitAuth()">
+                Sign In
+            </button>
 
             <div class="form-message" id="authMessage"></div>
-
-            <div id="googleAuthContainer" style="display:none;">
-                <div class="auth-divider"><span>or</span></div>
-                <div class="google-btn-wrap" id="googleSignInBtn"></div>
-            </div>
         </div>
     </section>
 
-    <main class="main-content" id="appSection" style="display:none;">
+    <main class="main-content" id="dashboardSection" style="display: none;">
 
         <section class="card form-card">
 

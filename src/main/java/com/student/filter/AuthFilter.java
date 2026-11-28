@@ -1,6 +1,6 @@
 package com.student.filter;
 
-import com.student.util.HttpUtil;
+import com.student.util.JsonUtil;
 import com.student.util.JwtUtil;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
@@ -14,10 +14,6 @@ import java.io.IOException;
 
 public class AuthFilter implements Filter {
 
-    public static final String ATTR_USER_ID = "authUserId";
-    public static final String ATTR_USER_EMAIL = "authUserEmail";
-    public static final String ATTR_USER_NAME = "authUserName";
-
     @Override
     public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain)
             throws IOException, ServletException {
@@ -29,22 +25,22 @@ public class AuthFilter implements Filter {
             return;
         }
 
-        String authHeader = request.getHeader("Authorization");
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            HttpUtil.writeError(response, HttpServletResponse.SC_UNAUTHORIZED,
-                    "Authentication required. Please sign in.");
+        String header = request.getHeader("Authorization");
+        if (header == null || !header.startsWith("Bearer ")) {
+            JsonUtil.prepareJsonResponse(response);
+            JsonUtil.writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "Authentication required.");
             return;
         }
 
-        String token = authHeader.substring("Bearer ".length()).trim();
         try {
-            JwtUtil.Claims claims = JwtUtil.verifyToken(token);
-            request.setAttribute(ATTR_USER_ID, claims.userId());
-            request.setAttribute(ATTR_USER_EMAIL, claims.email());
-            request.setAttribute(ATTR_USER_NAME, claims.name());
+            JwtUtil.Claims claims = JwtUtil.verifyToken(header.substring(7).trim());
+            request.setAttribute("authUserId", claims.getUserId());
+            request.setAttribute("authUsername", claims.getUsername());
+            request.setAttribute("authRole", claims.getRole());
             chain.doFilter(req, res);
         } catch (IllegalArgumentException e) {
-            HttpUtil.writeError(response, HttpServletResponse.SC_UNAUTHORIZED, e.getMessage());
+            JsonUtil.prepareJsonResponse(response);
+            JsonUtil.writeError(response, HttpServletResponse.SC_UNAUTHORIZED, e.getMessage());
         }
     }
 }

@@ -3,25 +3,19 @@ package com.student.model;
 public class User {
 
     private int id;
-    private String name;
-    private String email;
+    private String username;
     private String passwordHash;
-    private String authProvider;
-    private String googleId;
+    private String role;
 
     public User() {}
 
-    public int getId()               { return id; }
-    public String getName()          { return name; }
-    public String getEmail()         { return email; }
-    public String getPasswordHash()  { return passwordHash; }
-    public String getAuthProvider()  { return authProvider; }
-    public String getGoogleId()      { return googleId; }
+    public int getId()              { return id; }
+    public String getUsername()     { return username; }
+    public String getPasswordHash() { return passwordHash; }
+    public String getRole()         { return role; }
 
-    public void setId(int id)                     { this.id = id; }
-    public void setName(String name)              { this.name = name; }
-    public void setEmail(String email)            { this.email = email; }
-    public void setPasswordHash(String hash)      { this.passwordHash = hash; }
-    public void setAuthProvider(String provider)  { this.authProvider = provider; }
-    public void setGoogleId(String googleId)      { this.googleId = googleId; }
+    public void setId(int id)                       { this.id = id; }
+    public void setUsername(String username)        { this.username = username; }
+    public void setPasswordHash(String passwordHash){ this.passwordHash = passwordHash; }
+    public void setRole(String role)                { this.role = role; }
 }
